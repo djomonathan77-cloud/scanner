@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import argparse
 import ipaddress
 import socket
-from Mes_fonctions_python import style
+from STYLE import style
 
 parse  = argparse.ArgumentParser(description="Obtenir l'état des ports d'un hôte actif sur un réseau local")
 
@@ -16,24 +16,16 @@ arguments = parse.parse_args()
 
 ip = str(arguments.ip)
 
-nombre_ports = parse.parse_args().port
+nombre_ports = arguments.port
 
-ouvriers = parse.parse_args().thread
+ouvriers = arguments.thread
 
 
-def scan_1_port(port:int) -> int|bool:
+def scan_1_port(port:int) -> str|None:
 
         if not isinstance(ip , str):
 
                 raise TypeError("L'ip doit etre sous forme de chaîne de caractere")
-         
-        try:
-        
-                ipaddress.IPv4Address(ip)
-
-        except ipaddress.AddressValueError:
-
-                raise ipaddress.AddressValueError("IP invalide !")
 
         if not isinstance(port , int):
 
@@ -50,20 +42,36 @@ def scan_1_port(port:int) -> int|bool:
                         scan.settimeout(0.5)
 
                         if scan.connect_ex((ip , port)) == 0:
+                                
+                                try :
 
-                                return f"{port}" 
+                                        service = socket.getservbyport(port , "tcp")
+
+                                except OSError:
+
+                                        service = "Inconnu"
+
+                                return port , service 
 
                         return None 
 
 def main(nombre_ports: int , ouvriers: int) -> str|None:
-        
+
+        try:
+
+                ipaddress.IPv4Address(ip)
+
+        except ipaddress.AddressValueError:
+
+                raise ipaddress.AddressValueError("IP invalide !")
+
         if not isinstance(nombre_ports , int):
 
                 raise TypeError("Le nombre de port doit être un caractére strictement numerique !")
 
         if not isinstance(ouvriers , int):
 
-                raise("Le nombre d'ouvriers doit être un nombre !")
+                raise TypeError("Le nombre d'ouvriers doit être un nombre !")
 
         if nombre_ports <= 0 or nombre_ports > 65535 :
 
@@ -75,11 +83,13 @@ def main(nombre_ports: int , ouvriers: int) -> str|None:
 
                 try :
  
-                        for port in executeur.map(scan_1_port , ports) :
+                        for resultat in executeur.map(scan_1_port , ports) :
 
-                                if port is not None :
+                                if resultat is not None :
 
-                                        print(f"|{style(f'{port:<6}')} | {style("OUVERT" , "gras_BLEU")} |")
+                                        port , service = resultat
+
+                                        print(f"|{style(f'{port:<6}')} | {style("OUVERT" , "gras_BLEU")} | {service:<12}")
 
                 except KeyboardInterrupt :
 
